@@ -17,3 +17,9 @@ build/
 # Large model files (keep on S3)
 *.pickle
 data/
+
+# Local development
+.venv/
+.env.*
+!.env.example
+*.log

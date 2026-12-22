@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 
-// Backend API endpoint — FastAPI running on AWS EC2 port 8000
-const API_URL = "http://3.86.94.48:8000";
+// Configure the FastAPI endpoint; no access to the old deployment is assumed.
+const API_URL = (process.env.REACT_APP_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 // Dropdown options matching the ML model's training categories
 const INDUSTRIES     = ["Manufacturing","SaaS","Retail","Healthcare","Finance"];
@@ -18,7 +18,7 @@ const defaults = {
   GDP_Growth:-0.02, Inflation_Expect:0.04,
   Unemployment:0.065, Interest_Rate:0.05,
   VIX:35, Vol_30D:0.04, Mkt_Ret:-0.01,
-  External_Risk_Flag:1, news_text:"", anthropic_api_key:"",
+  External_Risk_Flag:1, news_text:"",
 };
 
 // Deloitte brand green — used throughout the UI
@@ -264,17 +264,7 @@ export default function App() {
                 />
               </div>
               <div style={{ width:185, flexShrink:0 }}>
-                <FieldLabel>Anthropic API Key</FieldLabel>
-                <input type="password" value={form.anthropic_api_key}
-                  onChange={e => set("anthropic_api_key")(e.target.value)}
-                  placeholder="sk-ant-..."
-                  style={{
-                    width:"100%", background:"#f9f9f9", border:"1.5px solid #e0e0e0",
-                    borderRadius:3, padding:"8px 10px", fontSize:12, color:"#1a1a1a",
-                    outline:"none", marginBottom:10,
-                    fontFamily:"'Courier New',monospace", boxSizing:"border-box",
-                  }}
-                />
+                <FieldLabel>Server-managed AWS authentication</FieldLabel>
                 <button onClick={submit} disabled={loading}
                   style={{
                     width:"100%", padding:"13px 0", background: loading ? "#333" : "#000",

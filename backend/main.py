@@ -1,14 +1,3 @@
-fastapi
-uvicorn
-boto3
-joblib
-scikit-learn
-numpy
-anthropic
-python-multipart
-xgboost
-lightgbm
-
 """
 Deloitte Decision Intelligence Platform — FastAPI Backend
 Capstone Project 2026 | Team 4: Kyle Chen, Sadgee Pandey, Anastasia Raicevic, Ruo Yu Wang
@@ -26,6 +15,7 @@ Architecture:
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import os
 import boto3, joblib, numpy as np, json, io, re
 
 app = FastAPI(title="Deloitte ROI Decision System API")
@@ -33,14 +23,15 @@ app = FastAPI(title="Deloitte ROI Decision System API")
 # Allow all origins so the React frontend on port 3000 can reach the backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # AWS Bedrock client — uses EC2 IAM role (deloitte-ec2-role), no API keys needed
-bedrock  = boto3.client("bedrock-runtime", region_name="us-east-1")
-MODEL_ID = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+bedrock = boto3.client("bedrock-runtime", region_name=AWS_REGION)
+MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-sonnet-4-5-20250929-v1:0")
 
 # ---------------------------------------------------------------------------
 # Decision type metadata
@@ -136,9 +127,16 @@ def load_model():
     """Load the trained ensemble model from S3 on first call, then cache in memory."""
     global MODEL_ARTIFACTS
     if MODEL_ARTIFACTS is None:
-        s3  = boto3.client("s3", region_name="us-east-1")
-        obj = s3.get_object(Bucket="deloitteml", Key="models/roi_model.pkl")
-        MODEL_ARTIFACTS = joblib.load(io.BytesIO(obj["Body"].read()))
+        # Only load model artifacts you trust: joblib relies on pickle.
+        local_model = os.getenv("ROI_MODEL_PATH")
+        if local_model:
+            MODEL_ARTIFACTS = joblib.load(local_model)
+        else:
+            bucket = os.environ["ROI_MODEL_BUCKET"]
+            key = os.getenv("ROI_MODEL_KEY", "models/roi_model.pkl")
+            s3 = boto3.client("s3", region_name=AWS_REGION)
+            obj = s3.get_object(Bucket=bucket, Key=key)
+            MODEL_ARTIFACTS = joblib.load(io.BytesIO(obj["Body"].read()))
         print("Model loaded from S3")
     return MODEL_ARTIFACTS
 
